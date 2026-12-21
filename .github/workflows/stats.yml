@@ -1,0 +1,27 @@
+name: Update stats
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the contribution calendar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api graphql -F login='${{ github.repository_owner }}'
+          -f query='query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}'
+          > "$RUNNER_TEMP/calendar.json"
+      - run: python scripts/stats.py "$RUNNER_TEMP/calendar.json"
+      - name: Save the new stats
+        run: |
+          git diff --quiet assets && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update stats" assets
+          git push
